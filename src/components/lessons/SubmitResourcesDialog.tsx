@@ -66,7 +66,7 @@ const SubmitResourcesDialog: React.FC<SubmitResourcesDialogProps> = ({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="space-y-4 min-w-0">
           <div className="space-y-2">
             <Label htmlFor="resource-files">Files</Label>
             <input
@@ -109,7 +109,7 @@ const SubmitResourcesDialog: React.FC<SubmitResourcesDialogProps> = ({
                       <Paperclip className="h-4 w-4 mt-0.5 text-muted-foreground shrink-0" />
                       <div className="min-w-0">
                         <p className="text-sm font-medium truncate">{resource.file_name}</p>
-                        <p className="text-xs text-muted-foreground">
+                        <p className="text-xs text-muted-foreground break-words">
                           {formatSize(resource.file_size)}
                           {resource.note ? ` • ${resource.note}` : ''}
                         </p>
