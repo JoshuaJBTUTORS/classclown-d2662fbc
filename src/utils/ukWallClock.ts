@@ -18,3 +18,14 @@ export const addUkDays = (ukDate: string, days: number): string => {
   const t = new Date(Date.UTC(y, m - 1, d + days));
   return t.toISOString().slice(0, 10);
 };
+
+/**
+ * Whole UK calendar days to shift a series when one lesson moves from `from` to `to`.
+ * Uses the real date difference (Fri 11th -> Sun 13th = +2), never a weekday-index
+ * subtraction, which sent Friday -> Sunday five days backwards onto an existing lesson.
+ * A move of a week or more keeps only the weekday change so lessons cannot leapfrog each other.
+ */
+export const ukDayShift = (from: Date, to: Date): number => {
+  const day = (d: Date) => Date.parse(`${ukDateOf(d)}T00:00:00Z`) / 86400000;
+  return (day(to) - day(from)) % 7;
+};

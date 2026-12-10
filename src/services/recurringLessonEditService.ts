@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { format, addDays, addWeeks, differenceInMinutes, getDay, setDay, parseISO } from 'date-fns';
-import { ukInstant, ukDateOf, ukTimeOf, addUkDays } from '@/utils/ukWallClock';
+import { formatInTimeZone } from 'date-fns-tz';
+import { ukInstant, ukDateOf, ukTimeOf, addUkDays, ukDayShift, UK_TZ } from '@/utils/ukWallClock';
 import { createUKDateTime, convertUKToUTC, convertUTCToUK } from '@/utils/timezone';
 
 export interface LessonUpdate {
@@ -225,14 +226,13 @@ export const updateAllFutureLessons = async (
     let dayDelta = 0;
     let newRecurrenceDay: string | null = null;
     if (hasTimeChanges && updates.start_time) {
-      const originalUKStart = convertUTCToUK(new Date(originalLesson.start_time));
-      const newUKStart = convertUTCToUK(new Date(updates.start_time));
-      const originalDow = originalUKStart.getDay();
-      const newDow = newUKStart.getDay();
-      if (originalDow !== newDow) {
-        dayDelta = newDow - originalDow;
-        newRecurrenceDay = DAY_NAMES[newDow];
-        console.log(`Day-of-week change detected: ${DAY_NAMES[originalDow]} -> ${newRecurrenceDay} (delta ${dayDelta} days)`);
+      const newStart = new Date(updates.start_time);
+      // Real UK calendar-day difference, so Fri -> Sun moves forward 2 days
+      // instead of back 5 onto a lesson that already exists.
+      dayDelta = ukDayShift(new Date(originalLesson.start_time), newStart);
+      if (dayDelta !== 0) {
+        newRecurrenceDay = formatInTimeZone(newStart, UK_TZ, 'EEEE');
+        console.log(`Day change detected: shifting series by ${dayDelta} days to ${newRecurrenceDay}`);
       }
     }
 
@@ -311,6 +311,24 @@ export const updateAllFutureLessons = async (
 
         updatedCount++;
       }
+    }
+
+    // Keep the series record in step with the change, so later weeks are
+    // generated on the new day, time and tutor.
+    const groupUpdate: any = {};
+    if (hasTimeChanges && updates.start_time && updates.end_time) {
+      const s = new Date(updates.start_time);
+      groupUpdate.schedule_weekday = Number(formatInTimeZone(s, UK_TZ, 'i'));
+      groupUpdate.schedule_start_time = formatInTimeZone(s, UK_TZ, 'HH:mm:ss');
+      groupUpdate.schedule_end_time = formatInTimeZone(new Date(updates.end_time), UK_TZ, 'HH:mm:ss');
+    }
+    if (updates.tutor_id) groupUpdate.current_tutor_id = updates.tutor_id;
+    if (Object.keys(groupUpdate).length > 0) {
+      const { error: groupError } = await supabase
+        .from('recurring_lesson_groups')
+        .update(groupUpdate)
+        .eq('original_lesson_id', originalLesson.parent_lesson_id || lessonId);
+      if (groupError) console.error('Failed to sync series schedule:', groupError);
     }
 
     // Update student associations and generate URLs if students changed
