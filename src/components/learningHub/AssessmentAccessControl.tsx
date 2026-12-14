@@ -21,7 +21,7 @@ const AssessmentAccessControl: React.FC<AssessmentAccessControlProps> = ({
   requiredAccess,
   children
 }) => {
-  const { user, isOwner } = useAuth();
+  const { user, isAdmin, isOwner } = useAuth();
   const navigate = useNavigate();
 
   // Check if user is authenticated
@@ -54,14 +54,14 @@ const AssessmentAccessControl: React.FC<AssessmentAccessControlProps> = ({
 
   // Check edit permissions
   if (requiredAccess === 'edit') {
-    const canEdit = isOwner || assessment.created_by === user.id;
+    const canEdit = isAdmin || isOwner || assessment.created_by === user.id;
     if (!canEdit) {
       return (
         <div className="container py-8">
           <Alert>
             <Shield className="h-4 w-4" />
             <AlertDescription>
-              You don't have permission to edit this assessment. Only the assessment creator or owners can make changes.
+              You don't have permission to edit this assessment. Only the assessment creator, admins or owners can make changes.
             </AlertDescription>
           </Alert>
           <Button className="mt-4" onClick={() => navigate('/heycleo')}>
@@ -74,7 +74,7 @@ const AssessmentAccessControl: React.FC<AssessmentAccessControlProps> = ({
 
   // Check view/take permissions for non-published assessments
   if ((requiredAccess === 'view' || requiredAccess === 'take') && assessment.status !== 'published') {
-    const canAccess = isOwner || assessment.created_by === user.id;
+    const canAccess = isAdmin || isOwner || assessment.created_by === user.id;
     if (!canAccess) {
       return (
         <div className="container py-8">
